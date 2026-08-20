@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Forecasting & Inventory Prediction Dashboard</title>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-base: #0b0f19;
+            --bg-surface: #111827;
+            --bg-surface-elevated: #1a2234;
+            --bg-card: rgba(17, 24, 39, 0.85);
+            --border-color: rgba(255, 255, 255, 0.08);
+            
+            --primary: #3b82f6;
+            --primary-light: #60a5fa;
+            --primary-glow: rgba(59, 130, 246, 0.2);
+            --secondary: #10b981;
+            --secondary-light: #34d399;
+            --secondary-glow: rgba(16, 185, 129, 0.2);
+            --accent-cyan: #06b6d4;
+            
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --text-subtle: #6b7280;
+
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 18px;
+            --shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+            --shadow-glow: 0 10px 25px -5px rgba(59, 130, 246, 0.15);
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            line-height: 1.6;
+            min-height: 100vh;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(59, 130, 246, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 65%, rgba(16, 185, 129, 0.06) 0%, transparent 40%),
+                radial-gradient(circle at 50% 100%, rgba(6, 182, 212, 0.05) 0%, transparent 50%);
+            background-attachment: fixed;
+            padding: 24px;
+        }
+
+        .dashboard-container {
+            max-width: 1320px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        /* HEADER */
+        .dashboard-header {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 28px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            box-shadow: var(--shadow-sm);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .dashboard-header::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary) 0%, var(--accent-cyan) 50%, var(--secondary) 100%);
+        }
+
+        .header-content {
+            flex: 1;
+            min-width: 280px;
+        }
+
+        .badge-live {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(16, 185, 129, 0.12);
+            color: var(--secondary-light);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .pulse-dot {
+            width: 7px;
+            height: 7px;
+            background-color: var(--secondary);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--secondary);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.3); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+
+        .dashboard-header h1 {
+            font-size: 1.85rem;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.02em;
+            line-height: 1.25;
+            margin-bottom: 6px;
+        }
+
+        .dashboard-header p.subtitle {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .action-chip {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-color);
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .action-chip strong {
+            color: var(--primary-light);
+            font-family: var(--font-mono);
+        }
+
+        /* KPI STATS GRID */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 22px 20px;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(59, 130, 246, 0.35);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .stat-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+        }
+
+        .stat-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-color);
+        }
+
+        .stat-value {
+            font-size: 1.85rem;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.02em;
+            margin-bottom: 6px;
+            font-family: var(--font-mono);
+        }
+
+        .stat-footer {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            color: var(--text-subtle);
+        }
+
+        .trend-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-family: var(--font-mono);
+        }
+
+        .trend-up {
+            color: var(--secondary-light);
+            background: rgba(16, 185, 129, 0.15);
+        }
+
+        .trend-neutral {
+            color: var(--accent-cyan);
+            background: rgba(6, 182, 212, 0.15);
+        }
+
+        /* SECTION CARD (CHART & DETAILS) */
+        .dashboard-section {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 26px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 22px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .section-title h2 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #ffffff;
+            letter-spacing: -0.01em;
+        }
+
+        .section-title span.desc {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 400;
+            display: block;
+        }
+
+        .chart-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-surface-elevated);
+            padding: 4px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-toggle {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-toggle.active {
+            background: var(--primary);
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 380px;
+            width: 100%;
+        }
+
+        /* INVENTORY INSIGHTS & METRICS ROW */
+        .insights-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+
+        .table-responsive {
+            overflow-x: auto;
+            width: 100%;
+        }
+
+        table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.86rem;
+            text-align: left;
+        }
+
+        table.data-table th {
+            background: var(--bg-surface-elevated);
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.72rem;
+            letter-spacing: 0.05em;
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        table.data-table td {
+            padding: 12px 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            color: var(--text-main);
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+        }
+
+        table.data-table tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .status-pill {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            font-family: var(--font-sans);
+        }
+
+        .status-historical {
+            background: rgba(59, 130, 246, 0.15);
+            color: var(--primary-light);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+        }
+
+        .status-forecast {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--secondary-light);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        /* INVENTORY REORDER RECOMMENDATIONS */
+        .inventory-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .inventory-card {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .inventory-card-title {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .inventory-val {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #ffffff;
+            font-family: var(--font-mono);
+        }
+
+        .inventory-desc {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        /* ABOUT & METHODOLOGY SECTION */
+        .two-column-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .about-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 26px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .about-card h3 {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .about-card p {
+            font-size: 0.92rem;
+            color: var(--text-muted);
+            line-height: 1.65;
+        }
+
+        .workflow-steps {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 6px;
+        }
+
+        .workflow-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            background: var(--bg-surface-elevated);
+            padding: 12px 14px;
+            border-radius: var(--radius-sm);
+            border-left: 3px solid var(--primary);
+        }
+
+        .step-num {
+            background: var(--primary-glow);
+            color: var(--primary-light);
+            font-weight: 700;
+            font-size: 0.8rem;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-family: var(--font-mono);
+        }
+
+        .step-body strong {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-main);
+            margin-bottom: 2px;
+        }
+
+        .step-body span {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        /* TECH STACK SECTION */
+        .tech-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+            gap: 14px;
+            margin-top: 10px;
+        }
+
+        .tech-item {
+            background: var(--bg-surface-elevated);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .tech-item:hover {
+            border-color: rgba(59, 130, 246, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .tech-icon-name {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: #ffffff;
+        }
+
+        .tech-role {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            line-height: 1.35;
+        }
+
+        .tech-badge {
+            display: inline-block;
+            align-self: flex-start;
+            margin-top: 4px;
+            padding: 2px 7px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            font-size: 0.68rem;
+            color: var(--accent-cyan);
+            font-family: var(--font-mono);
+        }
+
+        /* DATA PASTE GUIDE BOX */
+        .dev-notice {
+            background: rgba(59, 130, 246, 0.08);
+            border: 1px dashed rgba(59, 130, 246, 0.4);
+            border-radius: var(--radius-md);
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .dev-notice-text {
+            font-size: 0.84rem;
+            color: var(--text-muted);
+        }
+
+        .dev-notice-text strong {
+            color: var(--primary-light);
+        }
+
+        .dev-code-tag {
+            background: #0f172a;
+            color: var(--secondary-light);
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* FOOTER */
+        .dashboard-footer {
+            text-align: center;
+            padding: 20px 0;
+            color: var(--text-subtle);
+            font-size: 0.82rem;
+            border-top: 1px solid var(--border-color);
+            margin-top: 10px;
+        }
+
+        /* RESPONSIVE DESIGN */
+        @media (max-width: 1080px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .insights-grid {
+                grid-template-columns: 1fr;
+            }
+            .two-column-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 640px) {
+            body {
+                padding: 14px;
+            }
+            .dashboard-header {
+                padding: 20px 18px;
+            }
+            .dashboard-header h1 {
+                font-size: 1.4rem;
+            }
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            .chart-wrapper {
+                height: 280px;
+            }
+            .tech-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-container">
+
+        <!-- ========================================== -->
+        <!-- 1. HEADER SECTION                          -->
+        <!-- ========================================== -->
+        <header class="dashboard-header">
+            <div class="header-content">
+                <div class="badge-live">
+                    <span class="pulse-dot"></span>
+                    <span>Model Engine Active</span>
+                </div>
+                <h1>Sales Forecasting &amp; Inventory Prediction Dashboard</h1>
+                <p class="subtitle">ML-based sales forecasting using ARIMA time series modeling.</p>
+            </div>
+            <div class="header-actions">
+                <div class="action-chip">
+                    <span>Forecast Horizon:</span>
+                    <strong>12 Months</strong>
+                </div>
+                <div class="action-chip">
+                    <span>Confidence:</span>
+                    <strong>95% CI</strong>
+                </div>
+            </div>
+        </header>
+
+        <!-- ========================================== -->
+        <!-- 2. SUMMARY STATS (4 KPI CARDS)             -->
+        <!-- ========================================== -->
+        <section class="stats-grid">
+            <!-- Card 1: Total Sales Predicted -->
+            <div class="stat-card">
+                <div class="stat-card-header">
+                    <span class="stat-label">Total Sales Predicted</span>
+                    <div class="stat-icon">💰</div>
+                </div>
+                <div class="stat-value" id="kpi-total-sales">$1,468,200</div>
+                <div class="stat-footer">
+                    <span class="trend-badge trend-up" id="kpi-sales-diff">↑ +14.2%</span>
+                    <span>vs previous 12m actuals</span>
+                </div>
+            </div>
+
+            <!-- Card 2: Forecast Trend -->
+            <div class="stat-card">
+                <div class="stat-card-header">
+                    <span class="stat-label">Forecast Trend</span>
+                    <div class="stat-icon">📈</div>
+                </div>
+                <div class="stat-value" id="kpi-trend-pct">+8.6%</div>
+                <div class="stat-footer">
+                    <span class="trend-badge trend-up">Bullish</span>
+                    <span>Average projected MoM growth</span>
+                </div>
+            </div>
+
+            <!-- Card 3: Time Period Covered -->
+            <div class="stat-card">
+                <div class="stat-card-header">
+                    <span class="stat-label">Time Period Covered</span>
+                    <div class="stat-icon">📅</div>
+                </div>
+                <div class="stat-value" style="font-size: 1.45rem;" id="kpi-period">12 Months</div>
+                <div class="stat-footer">
+                    <span class="trend-badge trend-neutral">Jan - Dec</span>
+                    <span>Monthly observation granularity</span>
+                </div>
+            </div>
+
+            <!-- Card 4: Model Used -->
+            <div class="stat-card">
+                <div class="stat-card-header">
+                    <span class="stat-label">Model Used</span>
+                    <div class="stat-icon">🧠</div>
+                </div>
+                <div class="stat-value" style="font-size: 1.45rem;">ARIMA (2,1,2)</div>
+                <div class="stat-footer">
+                    <span class="trend-badge trend-neutral">Auto-tuned</span>
+                    <span>Statsmodels Time Series</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 3. INTERACTIVE CHART SECTION               -->
+        <!-- ========================================== -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <div class="section-title">
+                    <div>
+                        <h2>Actual Sales vs. Predicted Sales</h2>
+                        <span class="desc">Comparative analysis of historical actual revenue against ARIMA time series forecasts</span>
+                    </div>
+                </div>
+                <div class="chart-controls">
+                    <button class="btn-toggle active" id="btn-all" onclick="updateChartFilter('all')">Full 12-Month View</button>
+                    <button class="btn-toggle" id="btn-forecast" onclick="updateChartFilter('forecast')">Forecast Only</button>
+                </div>
+            </div>
+
+            <div class="chart-wrapper">
+                <canvas id="salesForecastChart"></canvas>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 4. MONTHLY BREAKDOWN & INVENTORY PLANNING   -->
+        <!-- ========================================== -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <div class="section-title">
+                    <div>
+                        <h2>Inventory Planning &amp; Monthly Breakdown</h2>
+                        <span class="desc">Predicted stock demand and safety buffer calculations derived from ARIMA variance</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="insights-grid">
+                <!-- Data Table View -->
+                <div class="table-responsive">
+                    <table class="data-table" id="forecast-table">
+                        <thead>
+                            <tr>
+                                <th>Month</th>
+                                <th>Actual Sales</th>
+                                <th>Predicted Sales</th>
+                                <th>Variance / Error</th>
+                                <th>Data Type</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-body">
+                            <!-- Populated dynamically via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Inventory Stock Buffer Summary -->
+                <div class="inventory-panel">
+                    <div class="inventory-card">
+                        <div class="inventory-card-title">
+                            <span>Recommended Safety Stock</span>
+                            <span>📦</span>
+                        </div>
+                        <div class="inventory-val" id="inv-safety-stock">+18.5% Buffer</div>
+                        <div class="inventory-desc">
+                            Suggested reserve capacity for Q4 peak periods based on forecast standard error.
+                        </div>
+                    </div>
+
+                    <div class="inventory-card">
+                        <div class="inventory-card-title">
+                            <span>Peak Demand Period</span>
+                            <span>🔥</span>
+                        </div>
+                        <div class="inventory-val" id="inv-peak-month">Month 11 (Nov)</div>
+                        <div class="inventory-desc">
+                            Highest anticipated sales volume. Initiate supplier purchase orders 45 days prior.
+                        </div>
+                    </div>
+
+                    <div class="inventory-card">
+                        <div class="inventory-card-title">
+                            <span>Forecast Accuracy (MAPE)</span>
+                            <span>🎯</span>
+                        </div>
+                        <div class="inventory-val" id="inv-mape">94.2%</div>
+                        <div class="inventory-desc">
+                            Mean Absolute Percentage Error on test validation dataset.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 5. DEVELOPER DATA PASTE GUIDE              -->
+        <!-- ========================================== -->
+        <div class="dev-notice">
+            <div class="dev-notice-text">
+                💡 <strong>Need to connect your Python model output?</strong> Scroll to the bottom of the embedded <code>&lt;script&gt;</code> in this file to paste your custom array data into <span class="dev-code-tag">ACTUAL_SALES_DATA</span> and <span class="dev-code-tag">PREDICTED_SALES_DATA</span>.
+            </div>
+            <div>
+                <span class="trend-badge trend-neutral">Ready for Custom Data</span>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- 6. ABOUT THIS PROJECT & TECH STACK         -->
+        <!-- ========================================== -->
+        <section class="two-column-grid">
+            <!-- About Card -->
+            <div class="about-card">
+                <h3><span>📘</span> About this Project</h3>
+                <p>
+                    This project delivers an automated time series pipeline to anticipate retail sales fluctuations and optimize supply chain operations. By utilizing <strong>ARIMA (Autoregressive Integrated Moving Average)</strong>, the model captures autocorrelation, underlying trends, and cyclical seasonal patterns from historical transactions.
+                </p>
+                <p>
+                    Accurate predictions prevent both capital-draining stockouts and expensive overstock scenarios, enabling data-backed purchasing schedules and lean inventory management.
+                </p>
+
+                <div class="workflow-steps">
+                    <div class="workflow-step">
+                        <div class="step-num">1</div>
+                        <div class="step-body">
+                            <strong>Historical Data Preprocessing</strong>
+                            <span>Cleaning, outlier elimination, and stationarity checks via Augmented Dickey-Fuller (ADF) test.</span>
+                        </div>
+                    </div>
+                    <div class="workflow-step">
+                        <div class="step-num">2</div>
+                        <div class="step-body">
+                            <strong>ARIMA Order Selection (p, d, q)</strong>
+                            <span>Evaluating AIC/BIC values, ACF/PACF autocorrelation plots, and differencing orders.</span>
+                        </div>
+                    </div>
+                    <div class="workflow-step">
+                        <div class="step-num">3</div>
+                        <div class="step-body">
+                            <strong>Inventory Demand Forecasting</strong>
+                            <span>Translating sales projections into minimum reorder thresholds and safety stock buffers.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tech Stack Card -->
+            <div class="about-card">
+                <h3><span>⚡</span> Tech Stack</h3>
+                <p>
+                    Built with a standard Python data science and machine learning ecosystem alongside a lightweight, high-performance web presentation tier.
+                </p>
+
+                <div class="tech-grid">
+                    <div class="tech-item">
+                        <div class="tech-icon-name">
+                            <span>🐍</span> Python
+                        </div>
+                        <div class="tech-role">Core programming language for ML pipeline execution and data manipulation.</div>
+                        <span class="tech-badge">v3.10+</span>
+                    </div>
+
+                    <div class="tech-item">
+                        <div class="tech-icon-name">
+                            <span>🐼</span> pandas
+                        </div>
+                        <div class="tech-role">Time series alignment, date index handling, rolling windows &amp; aggregations.</div>
+                        <span class="tech-badge">Data Wrangling</span>
+                    </div>
+
+                    <div class="tech-item">
+                        <div class="tech-icon-name">
+                            <span>🔢</span> NumPy
+                        </div>
+                        <div class="tech-role">High-speed matrix operations, vector math, and array computations.</div>
+                        <span class="tech-badge">Numerical Math</span>
+                    </div>
+
+                    <div class="tech-item">
+                        <div class="tech-icon-name">
+                            <span>📉</span> Matplotlib
+                        </div>
+                        <div class="tech-role">Diagnostic plotting (residual analysis, ACF/PACF correlograms, trends).</div>
+                        <span class="tech-badge">Visualization</span>
+                    </div>
+
+                    <div class="tech-item">
+                        <div class="tech-icon-name">
+                            <span>⚙️</span> Statsmodels
+                        </div>
+                        <div class="tech-role">Statistical modeling, ARIMA / SARIMAX time series algorithms &amp; hypothesis tests.</div>
+                        <span class="tech-badge">ARIMA Engine</span>
+                    </div>
+
+                    <div class="tech-item">
+                        <div class="tech-icon-name">
+                            <span>📓</span> Jupyter
+                        </div>
+                        <div class="tech-role">Interactive notebook environment for exploratory analysis &amp; model tuning.</div>
+                        <span class="tech-badge">Prototyping</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 7. FOOTER                                  -->
+        <!-- ========================================== -->
+        <footer class="dashboard-footer">
+            Sales Forecasting &amp; Inventory Prediction Dashboard &bull; Built with Statsmodels &amp; Chart.js
+        </footer>
+
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- JAVASCRIPT: DATA SOURCE, CHART.JS SETUP & TABLE RENDERING           -->
+    <!-- =================================================================== -->
+    <script>
+        /* 
+        ========================================================================
+        >>> PASTE YOUR REAL PREDICTION DATA BELOW <<<
+        ========================================================================
+        Instructions:
+        1. Replace the arrays below with your actual values from your Python / ARIMA model.
+        2. Set actuals to `null` for future months that haven't occurred yet.
+        3. You can change the month labels or extend beyond 12 months as needed.
+        ========================================================================
+        */
+
+        // 1. MONTH LABELS (X-Axis)
+        const MONTH_LABELS = [
+            'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
+            'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+        ];
+
+        // 2. ACTUAL HISTORICAL SALES DATA (Sample: 8 recorded months, remaining null)
+        // ---> [PASTE YOUR REAL ACTUAL SALES HERE] <---
+        const ACTUAL_SALES_DATA = [
+            88000, 92500, 105000, 98000, 114000, 122000, 
+            129000, 134000, null, null, null, null
+        ];
+
+        // 3. ARIMA PREDICTED SALES DATA (Full 12-month sequence from ARIMA model)
+        // ---> [PASTE YOUR REAL ARIMA PREDICTIONS HERE] <---
+        const PREDICTED_SALES_DATA = [
+            86500, 94000, 102000, 101000, 112500, 125000, 
+            127000, 136000, 142500, 149000, 168000, 158000
+        ];
+
+        /*
+        ========================================================================
+        >>> END OF USER DATA CONFIGURATION - LOGIC & CHART SETUP BELOW <<<
+        ========================================================================
+        */
+
+        let salesChartInstance = null;
+
+        // Initialize dashboard on DOM load
+        document.addEventListener('DOMContentLoaded', () => {
+            renderChart('all');
+            renderTable();
+            updateCalculatedKPIs();
+        });
+
+        // Compute dynamic KPI metrics from data arrays
+        function updateCalculatedKPIs() {
+            // Total Predicted Sales
+            const totalPredicted = PREDICTED_SALES_DATA.reduce((acc, curr) => acc + (curr || 0), 0);
+            document.getElementById('kpi-total-sales').innerText = '$' + totalPredicted.toLocaleString();
+
+            // Month-over-month growth calculation for predictions
+            if (PREDICTED_SALES_DATA.length >= 2) {
+                const firstVal = PREDICTED_SALES_DATA[0];
+                const lastVal = PREDICTED_SALES_DATA[PREDICTED_SALES_DATA.length - 1];
+                const overallGrowth = (((lastVal - firstVal) / firstVal) * 100).toFixed(1);
+                document.getElementById('kpi-trend-pct').innerText = (overallGrowth >= 0 ? '+' : '') + overallGrowth + '%';
+            }
+
+            // Find Peak Demand Month in Prediction
+            let peakVal = -Infinity;
+            let peakIndex = 0;
+            PREDICTED_SALES_DATA.forEach((val, idx) => {
+                if (val > peakVal) {
+                    peakVal = val;
+                    peakIndex = idx;
+                }
+            });
+            document.getElementById('inv-peak-month').innerText = `${MONTH_LABELS[peakIndex]} ($${peakVal.toLocaleString()})`;
+
+            // Compute basic MAPE on overlapping months
+            let mapeSum = 0;
+            let count = 0;
+            for (let i = 0; i < ACTUAL_SALES_DATA.length; i++) {
+                if (ACTUAL_SALES_DATA[i] !== null && PREDICTED_SALES_DATA[i] !== null) {
+                    const absErr = Math.abs((ACTUAL_SALES_DATA[i] - PREDICTED_SALES_DATA[i]) / ACTUAL_SALES_DATA[i]);
+                    mapeSum += absErr;
+                    count++;
+                }
+            }
+            if (count > 0) {
+                const mapePct = (100 - (mapeSum / count) * 100).toFixed(1);
+                document.getElementById('inv-mape').innerText = `${mapePct}%`;
+            }
+        }
+
+        // Render Chart.js line graph
+        function renderChart(viewMode) {
+            const ctx = document.getElementById('salesForecastChart').getContext('2d');
+
+            // Gradient fills
+            const actualGradient = ctx.createLinearGradient(0, 0, 0, 360);
+            actualGradient.addColorStop(0, 'rgba(59, 130, 246, 0.35)');
+            actualGradient.addColorStop(1, 'rgba(59, 130, 246, 0.00)');
+
+            const predictedGradient = ctx.createLinearGradient(0, 0, 0, 360);
+            predictedGradient.addColorStop(0, 'rgba(16, 185, 129, 0.28)');
+            predictedGradient.addColorStop(1, 'rgba(16, 185, 129, 0.00)');
+
+            const datasets = [];
+
+            // Actual Sales Dataset (if all view)
+            if (viewMode === 'all') {
+                datasets.push({
+                    label: 'Actual Sales ($)',
+                    data: ACTUAL_SALES_DATA,
+                    borderColor: '#3b82f6',
+                    backgroundColor: actualGradient,
+                    borderWidth: 3,
+                    pointBackgroundColor: '#1e3a8a',
+                    pointBorderColor: '#60a5fa',
+                    pointBorderWidth: 2,
+                    pointRadius: 5,
+                    pointHoverRadius: 7,
+                    tension: 0.35,
+                    fill: true,
+                    spanGaps: false
+                });
+            }
+
+            // Predicted Sales Dataset
+            datasets.push({
+                label: 'ARIMA Predicted Sales ($)',
+                data: PREDICTED_SALES_DATA,
+                borderColor: '#10b981',
+                backgroundColor: predictedGradient,
+                borderWidth: 2.5,
+                borderDash: [6, 6],
+                pointBackgroundColor: '#064e3b',
+                pointBorderColor: '#34d399',
+                pointBorderWidth: 2,
+                pointRadius: 4,
+                pointHoverRadius: 7,
+                tension: 0.35,
+                fill: true
+            });
+
+            if (salesChartInstance) {
+                salesChartInstance.destroy();
+            }
+
+            salesChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: MONTH_LABELS,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            align: 'end',
+                            labels: {
+                                color: '#9ca3af',
+                                font: {
+                                    family: "'Inter', sans-serif",
+                                    size: 12,
+                                    weight: '600'
+                                },
+                                usePointStyle: true,
+                                padding: 18
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#111827',
+                            titleColor: '#ffffff',
+                            bodyColor: '#e5e7eb',
+                            borderColor: 'rgba(255, 255, 255, 0.15)',
+                            borderWidth: 1,
+                            padding: 12,
+                            boxPadding: 6,
+                            usePointStyle: true,
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(context.parsed.y);
+                                    } else {
+                                        label += 'Pending actuals';
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)',
+                                borderColor: 'rgba(255, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#9ca3af',
+                                font: {
+                                    family: "'Inter', sans-serif",
+                                    size: 11
+                                }
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)',
+                                borderColor: 'rgba(255, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#9ca3af',
+                                font: {
+                                    family: "'JetBrains Mono', monospace",
+                                    size: 11
+                                },
+                                callback: function(value) {
+                                    return '$' + (value >= 1000 ? (value / 1000) + 'k' : value);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Switch chart view filter
+        function updateChartFilter(mode) {
+            document.getElementById('btn-all').classList.toggle('active', mode === 'all');
+            document.getElementById('btn-forecast').classList.toggle('active', mode === 'forecast');
+            renderChart(mode);
+        }
+
+        // Render tabular monthly details
+        function renderTable() {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = '';
+
+            for (let i = 0; i < MONTH_LABELS.length; i++) {
+                const month = MONTH_LABELS[i];
+                const actual = ACTUAL_SALES_DATA[i];
+                const predicted = PREDICTED_SALES_DATA[i];
+
+                let varianceText = '—';
+                let statusBadge = '<span class="status-pill status-forecast">Future Forecast</span>';
+
+                if (actual !== null && actual !== undefined) {
+                    const diff = predicted - actual;
+                    const diffPct = ((diff / actual) * 100).toFixed(1);
+                    const sign = diff >= 0 ? '+' : '';
+                    varianceText = `${sign}$${Math.abs(diff).toLocaleString()} (${sign}${diffPct}%)`;
+                    statusBadge = '<span class="status-pill status-historical">Historical / Tested</span>';
+                }
+
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td style="font-weight: 600; color: #fff; font-family: var(--font-sans);">${month}</td>
+                    <td>${actual !== null ? '$' + actual.toLocaleString() : '<span style="color: var(--text-subtle)">Awaiting Data</span>'}</td>
+                    <td style="color: var(--secondary-light); font-weight: 600;">$${predicted ? predicted.toLocaleString() : '—'}</td>
+                    <td>${varianceText}</td>
+                    <td>${statusBadge}</td>
+                `;
+                tbody.appendChild(row);
+            }
+        }
+    </script>
+</body>
+</html>
